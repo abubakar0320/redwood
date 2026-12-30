@@ -24,6 +24,8 @@ import {
   findPages,
   isCellFile,
   isFileInsideFolder,
+  isGraphQLSchemaFile,
+  isPageFile,
 } from '../files'
 
 const cleanPaths = (p) => {
@@ -159,4 +161,24 @@ test('isCellFile detects cells correctly', () => {
   expect(invalidCell).toBe(false)
   expect(validCell).toBe(true)
   expect(notACell).toBe(false)
+})
+
+test('file checks do not throw for deleted files', () => {
+  // Deleting a page directory makes the watcher check paths that no
+  // longer exist. That used to crash with ENOENT in fileToAst.
+  expect(
+    isPageFile(
+      path.join(FIXTURE_PATH, 'web/src/pages/DummyPage/DummyPage.tsx'),
+    ),
+  ).toBe(false)
+
+  expect(
+    isCellFile(
+      path.join(FIXTURE_PATH, 'web/src/components/GoneCell/GoneCell.tsx'),
+    ),
+  ).toBe(false)
+
+  expect(
+    isGraphQLSchemaFile(path.join(FIXTURE_PATH, 'api/src/graphql/gone.sdl.ts')),
+  ).toBe(false)
 })

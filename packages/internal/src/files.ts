@@ -1,3 +1,4 @@
+import fs from 'fs'
 import path from 'path'
 
 import fg, { type Options as FastGlobOptions } from 'fast-glob'
@@ -141,6 +142,12 @@ export const isCellFile = (p: string) => {
     return false
   }
 
+  // The file may have been deleted (e.g. a watcher unlink event), in
+  // which case there is nothing to parse.
+  if (!fs.existsSync(p)) {
+    return false
+  }
+
   const ast = fileToAst(p)
 
   // A Cell should not have a default export.
@@ -180,6 +187,12 @@ export const isPageFile = (p: string) => {
     return false
   }
 
+  // The file may have been deleted (e.g. a watcher unlink event), in
+  // which case there is nothing to parse.
+  if (!fs.existsSync(p)) {
+    return false
+  }
+
   // A Page should have a default export.
   const ast = fileToAst(p)
   if (!hasDefaultExport(ast)) {
@@ -209,6 +222,10 @@ export const isDirectoryNamedModuleFile = (p: string) => {
 
 export const isGraphQLSchemaFile = (p: string) => {
   if (!p.match(/\.sdl\.(ts|js)$/)?.[0]) {
+    return false
+  }
+
+  if (!fs.existsSync(p)) {
     return false
   }
 

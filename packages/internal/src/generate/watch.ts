@@ -101,11 +101,27 @@ watcher
         chalk.dim.italic(Date.now() - start + ' ms'),
       )
 
-    if (absPath.includes('Cell') && isCellFile(absPath)) {
+    // On unlink the file is already gone, so the AST based checks in
+    // isCellFile/isPageFile/isGraphQLSchemaFile cannot run. Fall back to
+    // checking the path shape so deletions still regenerate the type
+    // definitions instead of crashing with ENOENT.
+    const isDeleted = eventName === 'unlink'
+    const fileName = path.parse(absPath).name
+
+    if (
+      absPath.includes('Cell') &&
+      (isDeleted
+        ? isDirectoryNamedModuleFile(absPath) &&
+          absPath.startsWith(rwjsPaths.web.src)
+        : isCellFile(absPath))
+    ) {
       await generateTypeDefGraphQLWeb()
       await generateClientPreset()
-      if (eventName === 'unlink') {
-        fs.unlinkSync(mirrorPathForCell(absPath, rwjsPaths)[0])
+      if (isDeleted) {
+        const mirrorPath = mirrorPathForCell(absPath, rwjsPaths)[0]
+        if (fs.existsSync(mirrorPath)) {
+          fs.unlinkSync(mirrorPath)
+        }
       } else {
         generateMirrorCell(absPath, rwjsPaths)
       }
@@ -114,17 +130,31 @@ watcher
       generateTypeDefRouterRoutes()
       routesWarningMessage = warningForDuplicateRoutes()
       finished('Routes')
-    } else if (absPath.includes('Page') && isPageFile(absPath)) {
+    } else if (
+      absPath.includes('Page') &&
+      (isDeleted
+        ? fileName.endsWith('Page') &&
+          absPath.startsWith(rwjsPaths.web.pages)
+        : isPageFile(absPath))
+    ) {
       generateTypeDefRouterPages()
       finished('Page')
     } else if (isDirectoryNamedModuleFile(absPath)) {
-      if (eventName === 'unlink') {
-        fs.unlinkSync(mirrorPathForDirectoryNamedModules(absPath, rwjsPaths)[0])
+      if (isDeleted) {
+        const mirrorPath = mirrorPathForDirectoryNamedModules(
+          absPath,
+          rwjsPaths,
+        )[0]
+        if (fs.existsSync(mirrorPath)) {
+          fs.unlinkSync(mirrorPath)
+        }
       } else {
         generateMirrorDirectoryNamedModule(absPath, rwjsPaths)
       }
       finished('Directory named module')
-    } else if (isGraphQLSchemaFile(absPath)) {
+    } else if (
+      isDeleted ? /\.sdl\.(ts|js)$/.test(absPath) : isGraphQLSchemaFile(absPath)
+    ) {
       await generateGraphQLSchema()
       await generateTypeDefGraphQLApi()
       finished('GraphQL Schema')
